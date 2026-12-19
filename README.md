@@ -36,3 +36,9 @@ React-style browser UI -> Python API -> Parser -> Policy Engine -> Mock company 
 ## Team
 Mahadev Aralikatti - parser, policy engine, analytics
 Sumit Kalal - app API, UI, integration
+
+## Security and AI Verification
+- Approver login access: only logged-in current approver can approve or reject. Demo PIN is 1234; production will use company SSO/MFA.
+- AI verification report checks vendor, category, amount, budget, urgency, and policy flags.
+- AI gives need score, risk score, reasons, and recommendation: approve recommended, human review, hold, or reject.
+- Final approval is always by named human head. AI does not approve itself.
