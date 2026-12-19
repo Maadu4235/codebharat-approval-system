@@ -21,7 +21,7 @@ def parse_request(text):
     vendor = next((v for v in VENDORS if v.lower() in low), "Unknown")
     category = next((c for c,keys in CATEGORY.items() if any(k in low for k in keys)), "general")
     quotes = 0
-    m = re.search(r"\b(one|two|three|four|five|\d+)\s+(quotes|vendors)\b", low)
+    m = re.search(r"\b(one|two|three|four|five|\d+)\s+(quotes?|vendors?)\b", low)
     if m:
         quotes = WORDS.get(m.group(1), int(m.group(1)) if m.group(1).isdigit() else 0)
     if "quotes attached" in low and quotes == 0:
