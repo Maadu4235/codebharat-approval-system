@@ -42,3 +42,10 @@ Sumit Kalal - app API, UI, integration
 - AI verification report checks vendor, category, amount, budget, urgency, and policy flags.
 - AI gives need score, risk score, reasons, and recommendation: approve recommended, human review, hold, or reject.
 - Final approval is always by named human head. AI does not approve itself.
+
+## Offline ML and Privacy
+- Naive Bayes ML model predicts request category with confidence.
+- Duplicate similarity and amount anomaly checks are included.
+- AI report is shown in plain language for normal users; technical ML details are inside View technical details.
+- Privacy: no login means tickets hidden. Employee sees only own requests. Approver sees only requests in their approval path. Director/Finance Head can see all for control.
+- No database and no API key. ML runs offline with Python standard library.

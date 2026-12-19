@@ -5,10 +5,12 @@ try:
     from parser import parse_request
     from policy_engine import evaluate, EMP, BUDGET
     from verifier import verify_request
+    from ml_classifier import predict_category, duplicate_score, amount_anomaly
 except ImportError:
     from backend.parser import parse_request
     from backend.policy_engine import evaluate, EMP, BUDGET
     from backend.verifier import verify_request
+    from backend.ml_classifier import predict_category, duplicate_score, amount_anomaly
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DATA = os.path.join(ROOT, "data", "ps2_mock_company")
@@ -35,7 +37,7 @@ h1{background:linear-gradient(135deg,#123c7a,#2563eb);color:white;margin:0;paddi
 button{background:#2563eb;color:white;border:0;border-radius:10px;padding:10px 16px;margin:5px;cursor:pointer;font-weight:600}
 button:hover{background:#1d4ed8}select,input,textarea{width:100%;padding:12px;margin:7px 0;border:1px solid #cbd5e1;border-radius:10px;background:white}
 .flag{color:#b45309;font-weight:600}.APPROVED{color:#15803d}.REJECTED{color:#dc2626}.HOLD{color:#b45309}.APPROVAL_REQUIRED{color:#2563eb}
-.bar{height:12px;background:linear-gradient(90deg,#2563eb,#38bdf8);border-radius:99px;margin:4px 0 14px}
+.report{background:#f8fafc;border:1px solid #dbeafe;border-radius:14px;padding:16px;margin:12px 0}.score{height:14px;background:#e5e7eb;border-radius:99px;overflow:hidden}.score div{height:100%;background:#22c55e}.bar{height:12px;background:linear-gradient(90deg,#2563eb,#38bdf8);border-radius:99px;margin:4px 0 14px}
 @media(max-width:700px){h1{font-size:25px;padding:22px}.card{margin:14px}}
 </style></head>
 <body><h1>AI Policy-Aware Request Approval</h1><button onclick=resetDemo()>Reset Demo</button>
@@ -63,12 +65,37 @@ async function createTicket(){
  showTickets();
 }
 async function showTickets(){
- let t=await (await fetch('/api/tickets')).json();
+ let resp=await fetch('/api/tickets',{headers:{'Authorization':'Bearer '+localStorage.token}});
+ if(!resp.ok){document.getElementById('tickets').innerHTML='Login to see your tickets. Other users requests are private.';return}
+ let t=await resp.json();
  let q=(document.getElementById('searchInput')?.value||'').toLowerCase();
  if(q)t=t.filter(x=>(x.subject+x.requester+x.status).toLowerCase().includes(q));
  if(document.getElementById('pendingOnly')?.checked)t=t.filter(x=>x.approvers[x.step]==localStorage.name);
  document.getElementById('dashboardCounts').innerText=`Total ${t.length} | Approved ${t.filter(x=>x.status=='APPROVED').length} | Hold ${t.filter(x=>x.status=='HOLD').length} | Rejected ${t.filter(x=>x.status=='REJECTED').length} | Pending ${t.filter(x=>x.status=='APPROVAL_REQUIRED').length}`;
- document.getElementById('tickets').innerHTML=t.map(x=>`<div class=card><b>#${x.id} ${x.subject}</b><br>Requester: ${x.requester}<br>Amount: ₹${x.parsed.amount} | Vendor: ${x.parsed.vendor} | Category: ${x.parsed.category}<br>Status: <b class=${x.status}>${x.status}</b><br>Current approver: ${x.approvers[x.step]||'Done'}<br>SLA: ${x.sla_days||2} day(s), age ${x.age_days||0} day(s)<br>${x.po_log?.length?'PO Log: '+JSON.stringify(x.po_log)+'<br>':''}Approvers: ${x.approvers.join(' → ')||'None'}<br>AI Report: Need ${x.verification?.need_score}/100 | Risk ${x.verification?.risk_score}/100 | <b>${x.verification?.recommendation}</b><br>${(x.verification?.reasons||[]).join('<br>')}<br>${x.flags.map(f=>`<span class=flag>${f}</span>`).join('<br>')}<br><button onclick=decide(${x.id},'approve')>Approve</button><button onclick=decide(${x.id},'reject')>Reject</button><button onclick=simulate(${x.id})>Simulate 1 Day</button><h4>Audit Timeline</h4>${x.audit.map(a=>`<p>${a.when} - <b>${a.who}</b> - ${a.policy} - ${a.reason}</p>`).join('')}</div>`).join('')||'No tickets yet';
+ const cat={it_hardware:'Computer / IT item',furniture:'Furniture',software:'Software',office:'Office item',maintenance:'Repair / maintenance',logistics:'Delivery / transport',general:'General request'};
+ const rec={APPROVE_RECOMMENDED:'AI suggests approval',HUMAN_REVIEW:'Head should check carefully',HOLD:'Wait - some details are missing',REJECT:'Do not approve'};
+ document.getElementById('tickets').innerHTML=t.map(x=>`<div class=card>
+ <h3>#${x.id} ${x.subject}</h3>
+ <p><b>Requested by:</b> ${x.requester}<br><b>Item type:</b> ${cat[x.parsed.category]||x.parsed.category}<br><b>Amount:</b> ₹${x.parsed.amount.toLocaleString('en-IN')}<br><b>Vendor:</b> ${x.parsed.vendor}</p>
+ <p><b>Status:</b> <span class=${x.status}>${x.status.replaceAll('_',' ')}</span><br><b>Next approver:</b> ${x.approvers[x.step]||'Completed'}<br><b>Approval path:</b> ${x.approvers.join(' → ')||'None'}</p>
+ <div class=report><h4>AI Check Report</h4>
+ <p><b>${rec[x.verification?.recommendation]||'AI check completed'}</b></p>
+ <p>Need for this request: <b>${x.verification?.need_score}/100</b></p>
+ <div class=score><div style="width:${x.verification?.need_score||0}%"></div></div>
+ <p>Risk: <b>${x.verification?.risk_score}/100</b></p>
+ <ul>${(x.verification?.reasons||[]).map(r=>`<li>${r}</li>`).join('')}</ul>
+ ${x.flags.length?`<p><b>Action needed:</b></p><ul>${x.flags.map(f=>`<li class=flag>${f}</li>`).join('')}</ul>`:''}
+ <details><summary>View technical details</summary>
+ <p>ML category: ${x.ai_ml?.prediction?.category} (${x.ai_ml?.prediction?.confidence}% confidence)<br>
+ Duplicate chance: ${x.ai_ml?.duplicate_score}%<br>
+ Amount unusual: ${x.ai_ml?.amount_anomaly?'Yes':'No'}<br>
+ SLA: ${x.sla_days||2} day(s), waiting ${x.age_days||0} day(s)</p></details></div>
+ ${x.po_log?.length?`<p><b>Purchase Order:</b> ${x.po_log[0].po_number}</p>`:''}
+ <button onclick=decide(${x.id},'approve')>Approve</button>
+ <button onclick=decide(${x.id},'reject')>Reject</button>
+ <button onclick=simulate(${x.id})>Simulate 1 Day</button>
+ <h4>History</h4>${x.audit.map(a=>`<p>${a.when} - <b>${a.who}</b> - ${a.reason}</p>`).join('')}
+ </div>`).join('')||'No tickets yet';
 }
 async function simulate(id){await fetch(`/api/tickets/${id}/simulate-sla`,{method:'POST'});showTickets()}
 async function decide(id,action){
@@ -77,8 +104,8 @@ async function decide(id,action){
  if(!r.ok){let e=await r.json();alert(e.error)}
  showTickets();
 }
-function logout(){localStorage.clear();loginStatus.innerText='Not logged in'}
-async function login(){let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employee_id:loginSelect.value,pin:pinInput.value})});let d=await r.json();if(r.ok){localStorage.token=d.token;localStorage.name=d.name;loginStatus.innerText='Logged in: '+d.name}else alert(d.error)}
+function logout(){localStorage.clear();loginStatus.innerText='Not logged in';showTickets()}
+async function login(){let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employee_id:loginSelect.value,pin:pinInput.value})});let d=await r.json();if(r.ok){localStorage.token=d.token;localStorage.name=d.name;loginStatus.innerText='Logged in: '+d.name;showTickets()}else alert(d.error)}
 async function resetDemo(){await fetch('/api/reset',{method:'POST'});showTickets()}
 load();
 </script></body></html>"""
@@ -91,7 +118,15 @@ class H(BaseHTTPRequestHandler):
         if self.path=="/":
             b=HTML.encode(); self.send_response(200); self.send_header("Content-Type","text/html"); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
         elif self.path=="/api/inbox": self.send_json(INBOX)
-        elif self.path=="/api/tickets": self.send_json(TICKETS)
+        elif self.path=="/api/tickets":
+            token=self.headers.get("Authorization","").replace("Bearer ","")
+            if token not in SESSIONS: self.send_json({"error":"Login to see tickets"},403); return
+            emp=SESSIONS[token]
+            if emp["role"] in ("Director","Finance Head"):
+                visible=TICKETS
+            else:
+                visible=[t for t in TICKETS if t["requester_id"]==emp["id"] or emp["name"] in t["approvers"]]
+            self.send_json(visible)
         elif self.path=="/api/analytics": self.send_json(analytics())
         elif self.path=="/api/employees": self.send_json(list(EMP.values()))
         else: self.send_json({"error":"not found"},404)
@@ -110,7 +145,10 @@ class H(BaseHTTPRequestHandler):
             t={"id":len(TICKETS)+1,"requester_id":data["requester_id"],
                "requester":EMP[data["requester_id"]]["name"],"subject":data["subject"],
                "body":data["body"],"parsed":parsed,"status":result["decision"],
-               "approvers":result["approvers"],"flags":result["flags"],"step":0,"created_at":datetime.now().isoformat(),"age_days":0,"sla_days":result.get("sla_days",2),"po_log":[],"verification":verify_request(parsed,result,EMP[data["requester_id"]],BUDGET[EMP[data["requester_id"]]["department"]]),
+               "approvers":result["approvers"],"flags":result["flags"],"step":0,"created_at":datetime.now().isoformat(),"age_days":0,"sla_days":result.get("sla_days",2),"po_log":[],"ai_ml":{"prediction":predict_category(data["subject"]+" "+data["body"]),
+"duplicate_score":duplicate_score(data["subject"]+" "+data["body"],[t["subject"]+" "+t["body"] for t in TICKETS]),
+"amount_anomaly":amount_anomaly(parsed["category"],parsed["amount"])},
+"verification":verify_request(parsed,result,EMP[data["requester_id"]],BUDGET[EMP[data["requester_id"]]["department"]]),
                "audit":[{"who":"system","when":datetime.now().isoformat(),"policy":"P01-P10","reason":"ticket created and routed"}]}
             TICKETS.append(t); save_tickets(); self.send_json(t,201)
         elif self.path.startswith("/api/tickets/") and self.path.endswith("/simulate-sla"):
