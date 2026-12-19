@@ -1,0 +1,38 @@
+# AI Policy-Aware Request Approval System
+Team Maximum effort - CodeBharat 2026
+
+## Problem
+Employee requests get delayed, ignored, or lost between departments because there is no transparent tracking or accountable owner. In 300 mock past cases, median full case time is 6.1 days. Finance approval median waiting is 61.8 hours, actual work is only 0.27 hours.
+
+## Solution
+System extracts amount, vendor, category, and urgency from a request, checks company policies P01-P10, creates the correct approval chain, shows live status, and records every decision. AI routes and reminds; named humans approve.
+
+## Features
+- Inbox request import and new ticket creation
+- Amount/vendor/category/urgency extraction
+- Approval chain by amount
+- Quote, vendor, budget, split-purchase, delegate, self-approval checks
+- Only current approver can approve or reject
+- Live status and audit timeline: who, when, policy, reason
+- Analytics: where time is lost in 300 past cases
+- Works offline with Python standard library only
+
+## Run
+python3 backend/app.py
+Open http://localhost:8000
+
+## Demo Flow
+1. Reset Demo
+2. New laptop: hold for 2 quotes, delegate approver shown
+3. Parts from Apex IT: blacklisted vendor rejected
+4. Office chairs: quote and budget flags
+5. Standing desk, then Second desk: split-purchase flag
+6. Approve with wrong name: blocked. Approve with current approver name: status moves
+7. Show Where Time Is Lost analytics
+
+## Architecture
+React-style browser UI -> Python API -> Parser -> Policy Engine -> Mock company data -> Tickets JSON audit log
+
+## Team
+Mahadev Aralikatti - parser, policy engine, analytics
+Sumit Kalal - app API, UI, integration
