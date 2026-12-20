@@ -120,7 +120,7 @@ async function createTicket(){
 }
 async function showTickets(){
  let resp=await fetch('/api/tickets',{headers:{'Authorization':'Bearer '+localStorage.token}});
- if(!resp.ok){document.getElementById('tickets').innerHTML='Login to see your tickets. Other users requests are private.';return}
+ if(!resp.ok){localStorage.clear();updateView();document.getElementById('tickets').innerHTML='Login again to see your tickets.';return}
  let t=await resp.json();
  let q=(document.getElementById('searchInput')?.value||'').toLowerCase();
  if(q)t=t.filter(x=>(x.subject+x.requester+x.status).toLowerCase().includes(q));
@@ -156,7 +156,7 @@ async function showTickets(){
  <h4>History</h4>${x.audit.map(a=>`<p>${a.when} - <b>${a.who}</b> - ${a.reason}</p>`).join('')}
  </div>`).join('')||'No tickets yet';
 }
-async function simulate(id){await fetch(`/api/tickets/${id}/simulate-sla`,{method:'POST'});showTickets()}
+async function simulate(id){await fetch(`/api/tickets/${id}/simulate-sla`,{method:'POST'});await showTickets();alert('Ticket created')}
 async function decide(id,action){
  let approver=localStorage.name; if(!approver){alert('Login first');return}
  let r=await fetch(`/api/tickets/${id}/decision`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.token},body:JSON.stringify({approver,action,reason:action})});
@@ -209,6 +209,9 @@ class H(BaseHTTPRequestHandler):
         elif self.path=="/api/reset":
             TICKETS.clear(); save_tickets(); self.send_json({"ok":True})
         elif self.path=="/api/tickets":
+            token=self.headers.get("Authorization","").replace("Bearer ","")
+            if token not in SESSIONS: self.send_json({"error":"Login again"},403); return
+            data["requester_id"]=SESSIONS[token]["id"]
             parsed=parse_request(data["subject"]+" "+data["body"])
             recent=sum(t["parsed"]["amount"] for t in TICKETS if t["parsed"]["vendor"]==parsed["vendor"] and EMP[t["requester_id"]]["department"]==EMP[data["requester_id"]]["department"])
             result=evaluate(data["requester_id"], parsed, recent)
