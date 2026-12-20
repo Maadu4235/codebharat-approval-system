@@ -82,10 +82,10 @@ body{padding-bottom:110px}
  </div>
  <div class=banner><b>Policy reminder</b><p>AI recommends. Human head approves. Every decision is recorded.</p></div>
 </section>
-<nav class=pillnav><button onclick="scrollTo({top:0,behavior:'smooth'})">Dashboard</button><button onclick="document.getElementById('ticketsTitle').scrollIntoView({behavior:'smooth'})">Requests</button><button onclick="document.getElementById('analyticsTitle').scrollIntoView({behavior:'smooth'})">Insights</button><button onclick=logout()>Logout</button></nav>
+<nav class=pillnav><button onclick="document.getElementById('dashboardHome').scrollIntoView({behavior:'smooth'})">Dashboard</button><button onclick="document.getElementById('ticketsTitle').scrollIntoView({behavior:'smooth'})">Requests</button><button onclick="document.getElementById('analyticsTitle').scrollIntoView({behavior:'smooth'})">Insights</button><button onclick=logout()>Logout</button></nav>
 <button class=fab onclick="document.getElementById('newTitle').scrollIntoView({behavior:'smooth'})">+</button><button id=resetBtn onclick=resetDemo()>Reset Demo</button>
 <div class='card login-card' id=loginPage><h2>Welcome back</h2><p>Login to see only your requests and approvals.</p><p><b>Demo password only, stored as PBKDF2 hash.</b> Production will use company SSO/MFA.</p><select id=loginSelect></select><input id=pinInput placeholder='Demo password 1234'><button onclick=login()>Login</button><p id=loginStatus>Not logged in</p></div>
-<div class='card homePage'><h2 id=newTitle>New Request</h2><select id=requesterInput></select><input id=subjectInput placeholder=Subject><textarea id=bodyInput rows=4 placeholder='Request details with amount and vendor'></textarea><button onclick=createTicket()>Create Ticket</button></div>
+<div class='card homePage'><h2 id=newTitle>New Request</h2><select id=requesterInput disabled></select><p>Request will be created only in your logged-in name.</p><input id=subjectInput placeholder=Subject><textarea id=bodyInput rows=4 placeholder='Request details with amount and vendor'></textarea><button onclick=createTicket()>Create Ticket</button></div>
 <div class='card homePage'><h2>Inbox Requests</h2><div id=inbox></div></div>
 <div class='card homePage'><h2 id=ticketsTitle>Tickets</h2><p id=dashboardCounts></p><input id=searchInput placeholder='Search ticket, requester, status' oninput=showTickets()>
 <label><input type=checkbox id=pendingOnly onchange=showTickets()> My pending only</label>
@@ -113,7 +113,7 @@ async function load(){updateView();
  document.getElementById('analytics').innerHTML=a.map(x=>`<p>${x.step}: median wait <b>${x.median_wait_hours} hours</b> (${x.cases} cases)</p><div class=bar style='width:${Math.min(x.median_wait_hours,100)}%'></div>`).join('');
  showTickets();
 }
-function fill(i){requesterInput.value=inbox[i].from_id;subjectInput.value=inbox[i].subject;bodyInput.value=inbox[i].body}
+function fill(i){requesterInput.value=localStorage.employee_id;subjectInput.value=inbox[i].subject;bodyInput.value=inbox[i].body}
 async function createTicket(){
  await fetch('/api/tickets',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.token},body:JSON.stringify({requester_id:requesterInput.value,subject:subjectInput.value,body:bodyInput.value})});
  showTickets();
@@ -164,7 +164,7 @@ async function decide(id,action){
  showTickets();
 }
 function logout(){localStorage.clear();loginStatus.innerText='Not logged in';updateView();showTickets()}
-async function login(){let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employee_id:loginSelect.value,pin:pinInput.value})});let d=await r.json();if(r.ok){localStorage.token=d.token;localStorage.name=d.name;loginStatus.innerText='Logged in: '+d.name;updateView();showTickets()}else alert(d.error)}
+async function login(){let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employee_id:loginSelect.value,pin:pinInput.value})});let d=await r.json();if(r.ok){localStorage.token=d.token;localStorage.name=d.name;localStorage.employee_id=loginSelect.value;requesterInput.value=loginSelect.value;loginStatus.innerText='Logged in: '+d.name;updateView();showTickets()}else alert(d.error)}
 async function resetDemo(){await fetch('/api/reset',{method:'POST'});showTickets()}
 load();
 </script></body></html>"""
@@ -193,7 +193,7 @@ class H(BaseHTTPRequestHandler):
         data=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
         if self.path=="/api/login":
             if not check_password(data.get("pin","")): self.send_json({"error":"Wrong PIN"},403); return
-            emp=EMP[data["employee_id"]]; token=data["employee_id"]+"-demo-token"; SESSIONS[token]=emp
+            emp=EMP[data["employee_id"]]; token=secrets.token_hex(16); SESSIONS[token]=emp
             self.send_json({"token":token,"name":emp["name"],"role":emp["role"]})
         elif self.path=="/api/policy/ask":
             q=json.loads(self.rfile.read(int(self.headers["Content-Length"]))).get("question","").lower()
