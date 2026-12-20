@@ -104,7 +104,7 @@ function updateView(){
  document.getElementById('greeting').innerText=logged?'Good morning, '+localStorage.name:'Welcome to PolicyFlow';
 }
 async function askPolicy(){let d=await (await fetch('/api/policy/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:policyQuestion.value})})).json();policyAnswer.innerText=d.answer}
-async function load(){updateView();
+async function load(){updateView();setTimeout(()=>{if(localStorage.employee_id)requesterInput.value=localStorage.employee_id},300);
  let e=await (await fetch('/api/employees')).json();
  loginSelect.innerHTML=e.map(x=>`<option value=${x.id}>${x.name} - ${x.role}</option>`).join('');requesterInput.innerHTML=e.map(x=>`<option value=${x.id}>${x.name} - ${x.department}</option>`).join('');
  inbox=await (await fetch('/api/inbox')).json();
@@ -113,7 +113,7 @@ async function load(){updateView();
  document.getElementById('analytics').innerHTML=a.map(x=>`<p>${x.step}: median wait <b>${x.median_wait_hours} hours</b> (${x.cases} cases)</p><div class=bar style='width:${Math.min(x.median_wait_hours,100)}%'></div>`).join('');
  showTickets();
 }
-function fill(i){requesterInput.value=localStorage.employee_id;subjectInput.value=inbox[i].subject;bodyInput.value=inbox[i].body}
+function fill(i){requesterInput.value=localStorage.employee_id||loginSelect.value;subjectInput.value=inbox[i].subject;bodyInput.value=inbox[i].body}
 async function createTicket(){
  await fetch('/api/tickets',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.token},body:JSON.stringify({requester_id:requesterInput.value,subject:subjectInput.value,body:bodyInput.value})});
  showTickets();
