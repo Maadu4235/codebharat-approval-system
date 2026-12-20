@@ -1,4 +1,4 @@
-import json, os, secrets, csv, statistics
+import json, os, secrets, hashlib, csv, statistics
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from datetime import datetime
 try:
@@ -15,6 +15,10 @@ except ImportError:
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DATA = os.path.join(ROOT, "data", "ps2_mock_company")
 SESSIONS={}
+PASSWORD_SALT=b"policyflow-demo-salt"
+PASSWORD_HASH=hashlib.pbkdf2_hmac("sha256",b"1234",PASSWORD_SALT,100000)
+def check_password(password):
+    return hashlib.pbkdf2_hmac("sha256",password.encode(),PASSWORD_SALT,100000)==PASSWORD_HASH
 INBOX = json.load(open(os.path.join(DATA, "requests", "inbox.json"), encoding="utf-8"))
 TICKET_FILE=os.path.join(ROOT,"tickets.json")
 TICKETS=json.load(open(TICKET_FILE)) if os.path.exists(TICKET_FILE) else []
@@ -80,13 +84,14 @@ body{padding-bottom:110px}
 </section>
 <nav class=pillnav><button onclick="scrollTo({top:0,behavior:'smooth'})">Dashboard</button><button onclick="document.getElementById('ticketsTitle').scrollIntoView({behavior:'smooth'})">Requests</button><button onclick="document.getElementById('analyticsTitle').scrollIntoView({behavior:'smooth'})">Insights</button><button onclick=logout()>Logout</button></nav>
 <button class=fab onclick="document.getElementById('newTitle').scrollIntoView({behavior:'smooth'})">+</button><button id=resetBtn onclick=resetDemo()>Reset Demo</button>
-<div class='card login-card' id=loginPage><h2>Welcome back</h2><p>Login to see only your requests and approvals.</p><p><b>Demo PIN only.</b> Production will use company SSO/MFA.</p><select id=loginSelect></select><input id=pinInput placeholder='Demo PIN 1234'><button onclick=login()>Login</button><p id=loginStatus>Not logged in</p></div>
+<div class='card login-card' id=loginPage><h2>Welcome back</h2><p>Login to see only your requests and approvals.</p><p><b>Demo password only, stored as PBKDF2 hash.</b> Production will use company SSO/MFA.</p><select id=loginSelect></select><input id=pinInput placeholder='Demo password 1234'><button onclick=login()>Login</button><p id=loginStatus>Not logged in</p></div>
 <div class='card homePage'><h2 id=newTitle>New Request</h2><select id=requesterInput></select><input id=subjectInput placeholder=Subject><textarea id=bodyInput rows=4 placeholder='Request details with amount and vendor'></textarea><button onclick=createTicket()>Create Ticket</button></div>
 <div class='card homePage'><h2>Inbox Requests</h2><div id=inbox></div></div>
 <div class='card homePage'><h2 id=ticketsTitle>Tickets</h2><p id=dashboardCounts></p><input id=searchInput placeholder='Search ticket, requester, status' oninput=showTickets()>
 <label><input type=checkbox id=pendingOnly onchange=showTickets()> My pending only</label>
 <div id=tickets></div></div>
-<div class='card homePage'><h2 id=analyticsTitle>Where Time Is Lost</h2><p>Based on a realistic simulated dataset from the problem kit. In a pilot, analytics will run on real logs.</p><div id=analytics></div></div>
+<div class='card homePage'><h2>Policy Q&A Bot</h2><input id=policyQuestion placeholder='Ask: How many quotes are needed?'><button onclick=askPolicy()>Ask Policy</button><p id=policyAnswer></p></div>
+<div class='card homePage'><h2 id=analyticsTitle>Where Time Is Lost</h2><p>Based on a realistic simulated dataset from the problem kit. In a pilot, analytics will run on real logs.</p><p><b>Bottleneck:</b> Finance approval waiting is highest. Delay predictor estimates completion time for each ticket.</p><div id=analytics></div></div>
 <script>
 let inbox=[];
 function updateView(){
@@ -98,6 +103,7 @@ function updateView(){
  document.getElementById('resetBtn').style.display=logged?'inline-block':'none';
  document.getElementById('greeting').innerText=logged?'Good morning, '+localStorage.name:'Welcome to PolicyFlow';
 }
+async function askPolicy(){let d=await (await fetch('/api/policy/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:policyQuestion.value})})).json();policyAnswer.innerText=d.answer}
 async function load(){updateView();
  let e=await (await fetch('/api/employees')).json();
  loginSelect.innerHTML=e.map(x=>`<option value=${x.id}>${x.name} - ${x.role}</option>`).join('');requesterInput.innerHTML=e.map(x=>`<option value=${x.id}>${x.name} - ${x.department}</option>`).join('');
@@ -143,9 +149,9 @@ async function showTickets(){
  Duplicate chance: ${x.ai_ml?.duplicate_score}%<br>
  Amount unusual: ${x.ai_ml?.amount_anomaly?'Yes':'No'}<br>
  SLA: ${x.sla_days||2} day(s), waiting ${x.age_days||0} day(s)</p></details></div>
- ${x.po_log?.length?`<p><b>Purchase Order:</b> ${x.po_log[0].po_number}</p>`:''}
+ ${x.notifications?.length?`<p><b>Notifications:</b></p><ul>${x.notifications.map(n=>`<li>${n.to}: ${n.message}</li>`).join('')}</ul>`:''}<p><b>Predicted completion:</b> ${x.predicted_hours||'—'} hours</p>${x.po_log?.length?`<p><b>Purchase Order:</b> ${x.po_log[0].po_number}</p>`:''}
  <button onclick=decide(${x.id},'approve')>Approve</button>
- <button onclick=decide(${x.id},'reject')>Reject</button>
+ <button onclick=decide(${x.id},'reject')>Reject</button><button onclick=decide(${x.id},'request_info')>Request Info</button>
  <button onclick=simulate(${x.id})>Simulate 1 Day</button>
  <h4>History</h4>${x.audit.map(a=>`<p>${a.when} - <b>${a.who}</b> - ${a.reason}</p>`).join('')}
  </div>`).join('')||'No tickets yet';
@@ -186,9 +192,20 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         data=json.loads(self.rfile.read(int(self.headers.get("Content-Length",0))) or b"{}")
         if self.path=="/api/login":
-            if data.get("pin")!="1234": self.send_json({"error":"Wrong PIN"},403); return
+            if not check_password(data.get("pin","")): self.send_json({"error":"Wrong PIN"},403); return
             emp=EMP[data["employee_id"]]; token=data["employee_id"]+"-demo-token"; SESSIONS[token]=emp
             self.send_json({"token":token,"name":emp["name"],"role":emp["role"]})
+        elif self.path=="/api/policy/ask":
+            q=json.loads(self.rfile.read(int(self.headers["Content-Length"]))).get("question","").lower()
+            answers=[("quote","P02: Above ₹50,000 need 2 quotes. Above ₹2,00,000 need 3 quotes."),
+            ("vendor","P03: Use approved vendors only. Blacklisted vendors are rejected."),
+            ("budget","P04: Request cannot exceed department budget without Finance Head exception."),
+            ("split","P05: Same vendor/department purchases within 7 days are added together."),
+            ("leave","P07: If approver is on leave, delegate approves."),
+            ("own","P08: Nobody can approve their own request."),
+            ("approve","P01/P09: Approval depends on amount and named human must decide. AI cannot approve.")]
+            ans=next((a for k,a in answers if k in q),"Ask about quotes, vendor, budget, split purchase, leave, self-approval or approval limit.")
+            self.send_json({"answer":ans}); return
         elif self.path=="/api/reset":
             TICKETS.clear(); save_tickets(); self.send_json({"ok":True})
         elif self.path=="/api/tickets":

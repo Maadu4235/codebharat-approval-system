@@ -56,3 +56,5 @@ Sumit Kalal - app API, UI, integration
 - No database in demo. Tickets are saved in a local JSON file for demo continuity; sessions reset on server restart. Database is first on future-scope list.
 - Demo PIN only. Production will use company SSO/MFA.
 - 11 tests passed, covering all 31 inbox requests.
+- Added password hashing with PBKDF2 and random session token.
+- Added ticket notifications, request-more-info action, delay prediction, bottleneck analysis and Policy Q&A bot.
