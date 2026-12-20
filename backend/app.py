@@ -31,26 +31,74 @@ def analytics():
 
 HTML = """<!doctype html><html><head><meta charset=utf-8><title>Approval System</title>
 <style>
-*{box-sizing:border-box}body{font-family:Inter,Arial,sans-serif;margin:0;background:#eef2f7;color:#172033}
-h1{background:linear-gradient(135deg,#123c7a,#2563eb);color:white;margin:0;padding:28px 36px;font-size:34px}
-.card{background:white;padding:22px;margin:20px 36px;border-radius:18px;box-shadow:0 8px 28px rgba(20,40,80,.10)}
-button{background:#2563eb;color:white;border:0;border-radius:10px;padding:10px 16px;margin:5px;cursor:pointer;font-weight:600}
-button:hover{background:#1d4ed8}select,input,textarea{width:100%;padding:12px;margin:7px 0;border:1px solid #cbd5e1;border-radius:10px;background:white}
-.flag{color:#b45309;font-weight:600}.APPROVED{color:#15803d}.REJECTED{color:#dc2626}.HOLD{color:#b45309}.APPROVAL_REQUIRED{color:#2563eb}
-.report{background:#f8fafc;border:1px solid #dbeafe;border-radius:14px;padding:16px;margin:12px 0}.score{height:14px;background:#e5e7eb;border-radius:99px;overflow:hidden}.score div{height:100%;background:#22c55e}.bar{height:12px;background:linear-gradient(90deg,#2563eb,#38bdf8);border-radius:99px;margin:4px 0 14px}
-@media(max-width:700px){h1{font-size:25px;padding:22px}.card{margin:14px}}
+*{box-sizing:border-box}
+body{font-family:'Plus Jakarta Sans',Inter,Arial,sans-serif;margin:0;color:#191c18;background:linear-gradient(135deg,#f8faf3 0%,#f2f4ed 50%,#fed7d2 100%);min-height:100vh}
+.glass{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:18px 36px;background:rgba(248,250,243,.7);backdrop-filter:blur(20px);border-bottom:1px solid rgba(85,98,77,.15)}
+.glass b{font-family:Manrope,Arial,sans-serif;font-size:26px;color:#55624d}
+.glass span{color:#755754;font-size:14px}
+.hero{max-width:672px;margin:34px auto 8px;padding:0 24px}
+.hero h1{font-family:Manrope,Arial,sans-serif;font-size:48px;font-weight:300;margin:0;color:#191c18}
+.hero p{color:#444841;font-size:17px}
+.card{background:#fff;padding:24px;margin:20px auto;max-width:672px;border-radius:24px;box-shadow:0 14px 36px rgba(85,98,77,.13)}
+.login-card{max-width:520px;margin-top:36px;background:rgba(255,255,255,.88);backdrop-filter:blur(20px)}
+h2{font-family:Manrope,Arial,sans-serif;color:#55624d}
+button{background:#55624d;color:white;border:0;border-radius:14px;padding:11px 17px;margin:5px;cursor:pointer;font-weight:700}
+button:hover{background:#98a68e}
+select,input,textarea{width:100%;padding:13px;margin:7px 0;border:1px solid #d9e7cd;border-radius:14px;background:#f8faf3}
+.flag{color:#755754;font-weight:700}.APPROVED{color:#55624d}.REJECTED{color:#b42318}.HOLD{color:#755754}.APPROVAL_REQUIRED{color:#55624d}
+.report{background:#f2f4ed;border:1px solid #d9e7cd;border-radius:20px;padding:18px;margin:14px 0}
+.score{height:14px;background:#e5e7eb;border-radius:99px;overflow:hidden}.score div{height:100%;background:#55624d}
+.bar{height:12px;background:linear-gradient(90deg,#55624d,#98a68e);border-radius:99px;margin:4px 0 14px}
+@media(max-width:700px){.hero h1{font-size:34px}.card{margin:14px}.glass{padding:16px}}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.mini{background:white;border-radius:24px;padding:18px;text-align:center;box-shadow:0 8px 24px rgba(85,98,77,.10)}
+.mini.soft{background:#f2f4ed}.label{letter-spacing:.14em;text-transform:uppercase;color:#757870;font-size:12px}
+.circle{width:128px;height:128px;margin:14px auto;border-radius:50%;background:#d9e7cd;border:4px solid #f8faf3;display:flex;align-items:center;justify-content:center;font-size:34px;color:#55624d;box-shadow:0 0 0 14px rgba(217,231,205,.35)}
+.ring{width:82px;height:82px;margin:8px auto;border-radius:50%;border:10px solid #98a68e;display:flex;align-items:center;justify-content:center;font-size:24px;color:#55624d}
+.banner{background:#fed7d2;color:#795b58;border-radius:24px;padding:20px;margin-top:18px}
+.pillnav{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:20;display:flex;gap:4px;background:rgba(248,250,243,.78);backdrop-filter:blur(20px);padding:8px;border-radius:99px;box-shadow:0 14px 36px rgba(85,98,77,.22)}
+.pillnav button{border-radius:99px;padding:9px 14px}
+.fab{position:fixed;right:28px;bottom:92px;width:56px;height:56px;border-radius:18px;font-size:30px;z-index:21}
+body{padding-bottom:110px}
+@media(max-width:700px){.grid2,.grid3{grid-template-columns:1fr}.pillnav{width:94%;justify-content:space-around}.pillnav button{padding:8px}}
 </style></head>
-<body><h1>AI Policy-Aware Request Approval</h1><button onclick=resetDemo()>Reset Demo</button>
-<div class=card><h2>Approver Login</h2><select id=loginSelect></select><input id=pinInput placeholder='Demo PIN 1234'><button onclick=login()>Login</button><button onclick=logout()>Logout</button><p id=loginStatus>Not logged in</p></div>
-<div class=card><h2>New Request</h2><select id=requesterInput></select><input id=subjectInput placeholder=Subject><textarea id=bodyInput rows=4 placeholder='Request details with amount and vendor'></textarea><button onclick=createTicket()>Create Ticket</button></div>
-<div class=card><h2>Inbox Requests</h2><div id=inbox></div></div>
-<div class=card><h2>Tickets</h2><p id=dashboardCounts></p><input id=searchInput placeholder='Search ticket, requester, status' oninput=showTickets()>
+<body><header class=glass><b>PolicyFlow</b><span>AI Policy-Aware Approval</span></header>
+<section id=hero class=hero><h1 id=greeting>Good morning</h1><p>Track requests, AI checks, approvals and privacy in one place.</p></section>
+<section class='card homePage' id=dashboardHome>
+ <div class=grid2>
+  <div class=mini><p class=label>AI CHECK</p><div class=circle><span id=needRing>80</span></div><p>Average need score</p></div>
+  <div class=mini soft><p class=label>PENDING</p><h2 id=pendingBig>0</h2><p>Requests waiting for approval</p></div>
+ </div>
+ <p class=label>REQUEST HEALTH</p>
+ <div class=grid3>
+  <div class=mini><div class=ring id=totalRing>0</div><p>Total</p></div>
+  <div class=mini><div class=ring id=approvedRing>0</div><p>Approved</p></div>
+  <div class=mini><div class=ring id=holdRing>0</div><p>On hold</p></div>
+ </div>
+ <div class=banner><b>Policy reminder</b><p>AI recommends. Human head approves. Every decision is recorded.</p></div>
+</section>
+<nav class=pillnav><button onclick="scrollTo({top:0,behavior:'smooth'})">Dashboard</button><button onclick="document.getElementById('ticketsTitle').scrollIntoView({behavior:'smooth'})">Requests</button><button onclick="document.getElementById('analyticsTitle').scrollIntoView({behavior:'smooth'})">Insights</button><button onclick=logout()>Logout</button></nav>
+<button class=fab onclick="document.getElementById('newTitle').scrollIntoView({behavior:'smooth'})">+</button><button id=resetBtn onclick=resetDemo()>Reset Demo</button>
+<div class='card login-card' id=loginPage><h2>Welcome back</h2><p>Login to see only your requests and approvals.</p><select id=loginSelect></select><input id=pinInput placeholder='Demo PIN 1234'><button onclick=login()>Login</button><p id=loginStatus>Not logged in</p></div>
+<div class='card homePage'><h2 id=newTitle>New Request</h2><select id=requesterInput></select><input id=subjectInput placeholder=Subject><textarea id=bodyInput rows=4 placeholder='Request details with amount and vendor'></textarea><button onclick=createTicket()>Create Ticket</button></div>
+<div class='card homePage'><h2>Inbox Requests</h2><div id=inbox></div></div>
+<div class='card homePage'><h2 id=ticketsTitle>Tickets</h2><p id=dashboardCounts></p><input id=searchInput placeholder='Search ticket, requester, status' oninput=showTickets()>
 <label><input type=checkbox id=pendingOnly onchange=showTickets()> My pending only</label>
 <div id=tickets></div></div>
-<div class=card><h2>Where Time Is Lost</h2><div id=analytics></div></div>
+<div class='card homePage'><h2 id=analyticsTitle>Where Time Is Lost</h2><div id=analytics></div></div>
 <script>
 let inbox=[];
-async function load(){
+function updateView(){
+ const logged=!!localStorage.token;
+ document.getElementById('loginPage').style.display=logged?'none':'block';
+ document.querySelectorAll('.homePage').forEach(x=>x.style.display=logged?'block':'none');
+ document.querySelector('.pillnav').style.display=logged?'flex':'none';
+ document.querySelector('.fab').style.display=logged?'block':'none';
+ document.getElementById('resetBtn').style.display=logged?'inline-block':'none';
+ document.getElementById('greeting').innerText=logged?'Good morning, '+localStorage.name:'Welcome to PolicyFlow';
+}
+async function load(){updateView();
  let e=await (await fetch('/api/employees')).json();
  loginSelect.innerHTML=e.map(x=>`<option value=${x.id}>${x.name} - ${x.role}</option>`).join('');requesterInput.innerHTML=e.map(x=>`<option value=${x.id}>${x.name} - ${x.department}</option>`).join('');
  inbox=await (await fetch('/api/inbox')).json();
@@ -71,6 +119,11 @@ async function showTickets(){
  let q=(document.getElementById('searchInput')?.value||'').toLowerCase();
  if(q)t=t.filter(x=>(x.subject+x.requester+x.status).toLowerCase().includes(q));
  if(document.getElementById('pendingOnly')?.checked)t=t.filter(x=>x.approvers[x.step]==localStorage.name);
+ document.getElementById('pendingBig').innerText=t.filter(x=>x.status=='APPROVAL_REQUIRED').length;
+ document.getElementById('totalRing').innerText=t.length;
+ document.getElementById('approvedRing').innerText=t.filter(x=>x.status=='APPROVED').length;
+ document.getElementById('holdRing').innerText=t.filter(x=>x.status=='HOLD').length;
+ document.getElementById('needRing').innerText=t.length?Math.round(t.reduce((a,x)=>a+(x.verification?.need_score||0),0)/t.length):0;
  document.getElementById('dashboardCounts').innerText=`Total ${t.length} | Approved ${t.filter(x=>x.status=='APPROVED').length} | Hold ${t.filter(x=>x.status=='HOLD').length} | Rejected ${t.filter(x=>x.status=='REJECTED').length} | Pending ${t.filter(x=>x.status=='APPROVAL_REQUIRED').length}`;
  const cat={it_hardware:'Computer / IT item',furniture:'Furniture',software:'Software',office:'Office item',maintenance:'Repair / maintenance',logistics:'Delivery / transport',general:'General request'};
  const rec={APPROVE_RECOMMENDED:'AI suggests approval',HUMAN_REVIEW:'Head should check carefully',HOLD:'Wait - some details are missing',REJECT:'Do not approve'};
@@ -104,8 +157,8 @@ async function decide(id,action){
  if(!r.ok){let e=await r.json();alert(e.error)}
  showTickets();
 }
-function logout(){localStorage.clear();loginStatus.innerText='Not logged in';showTickets()}
-async function login(){let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employee_id:loginSelect.value,pin:pinInput.value})});let d=await r.json();if(r.ok){localStorage.token=d.token;localStorage.name=d.name;loginStatus.innerText='Logged in: '+d.name;showTickets()}else alert(d.error)}
+function logout(){localStorage.clear();loginStatus.innerText='Not logged in';updateView();showTickets()}
+async function login(){let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employee_id:loginSelect.value,pin:pinInput.value})});let d=await r.json();if(r.ok){localStorage.token=d.token;localStorage.name=d.name;loginStatus.innerText='Logged in: '+d.name;updateView();showTickets()}else alert(d.error)}
 async function resetDemo(){await fetch('/api/reset',{method:'POST'});showTickets()}
 load();
 </script></body></html>"""
