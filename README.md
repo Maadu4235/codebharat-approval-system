@@ -49,3 +49,10 @@ Sumit Kalal - app API, UI, integration
 - AI report is shown in plain language for normal users; technical ML details are inside View technical details.
 - Privacy: no login means tickets hidden. Employee sees only own requests. Approver sees only requests in their approval path. Director/Finance Head can see all for control.
 - No database and no API key. ML runs offline with Python standard library.
+
+## Honest Demo Notes
+- Evidence numbers are based on a realistic simulated dataset from the problem kit. In a pilot, analytics will run on real logs.
+- ML does classification. Policy is deterministic, so every decision can be explained and audited. No LLM can approve anything.
+- No database in demo. Tickets are saved in a local JSON file for demo continuity; sessions reset on server restart. Database is first on future-scope list.
+- Demo PIN only. Production will use company SSO/MFA.
+- 11 tests passed, covering all 31 inbox requests.

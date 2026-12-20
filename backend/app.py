@@ -1,4 +1,4 @@
-import json, os, csv, statistics
+import json, os, secrets, csv, statistics
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from datetime import datetime
 try:
@@ -80,13 +80,13 @@ body{padding-bottom:110px}
 </section>
 <nav class=pillnav><button onclick="scrollTo({top:0,behavior:'smooth'})">Dashboard</button><button onclick="document.getElementById('ticketsTitle').scrollIntoView({behavior:'smooth'})">Requests</button><button onclick="document.getElementById('analyticsTitle').scrollIntoView({behavior:'smooth'})">Insights</button><button onclick=logout()>Logout</button></nav>
 <button class=fab onclick="document.getElementById('newTitle').scrollIntoView({behavior:'smooth'})">+</button><button id=resetBtn onclick=resetDemo()>Reset Demo</button>
-<div class='card login-card' id=loginPage><h2>Welcome back</h2><p>Login to see only your requests and approvals.</p><select id=loginSelect></select><input id=pinInput placeholder='Demo PIN 1234'><button onclick=login()>Login</button><p id=loginStatus>Not logged in</p></div>
+<div class='card login-card' id=loginPage><h2>Welcome back</h2><p>Login to see only your requests and approvals.</p><p><b>Demo PIN only.</b> Production will use company SSO/MFA.</p><select id=loginSelect></select><input id=pinInput placeholder='Demo PIN 1234'><button onclick=login()>Login</button><p id=loginStatus>Not logged in</p></div>
 <div class='card homePage'><h2 id=newTitle>New Request</h2><select id=requesterInput></select><input id=subjectInput placeholder=Subject><textarea id=bodyInput rows=4 placeholder='Request details with amount and vendor'></textarea><button onclick=createTicket()>Create Ticket</button></div>
 <div class='card homePage'><h2>Inbox Requests</h2><div id=inbox></div></div>
 <div class='card homePage'><h2 id=ticketsTitle>Tickets</h2><p id=dashboardCounts></p><input id=searchInput placeholder='Search ticket, requester, status' oninput=showTickets()>
 <label><input type=checkbox id=pendingOnly onchange=showTickets()> My pending only</label>
 <div id=tickets></div></div>
-<div class='card homePage'><h2 id=analyticsTitle>Where Time Is Lost</h2><div id=analytics></div></div>
+<div class='card homePage'><h2 id=analyticsTitle>Where Time Is Lost</h2><p>Based on a realistic simulated dataset from the problem kit. In a pilot, analytics will run on real logs.</p><div id=analytics></div></div>
 <script>
 let inbox=[];
 function updateView(){
@@ -109,7 +109,7 @@ async function load(){updateView();
 }
 function fill(i){requesterInput.value=inbox[i].from_id;subjectInput.value=inbox[i].subject;bodyInput.value=inbox[i].body}
 async function createTicket(){
- await fetch('/api/tickets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requester_id:requesterInput.value,subject:subjectInput.value,body:bodyInput.value})});
+ await fetch('/api/tickets',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.token},body:JSON.stringify({requester_id:requesterInput.value,subject:subjectInput.value,body:bodyInput.value})});
  showTickets();
 }
 async function showTickets(){
@@ -131,7 +131,7 @@ async function showTickets(){
  <h3>#${x.id} ${x.subject}</h3>
  <p><b>Requested by:</b> ${x.requester}<br><b>Item type:</b> ${cat[x.parsed.category]||x.parsed.category}<br><b>Amount:</b> ₹${x.parsed.amount.toLocaleString('en-IN')}<br><b>Vendor:</b> ${x.parsed.vendor}</p>
  <p><b>Status:</b> <span class=${x.status}>${x.status.replaceAll('_',' ')}</span><br><b>Next approver:</b> ${x.approvers[x.step]||'Completed'}<br><b>Approval path:</b> ${x.approvers.join(' → ')||'None'}</p>
- <div class=report><h4>AI Check Report</h4>
+ <div class=report><h4>AI Check Report</h4><p>ML does classification. Policy is deterministic, so every decision can be explained and audited. No LLM can approve anything.</p>
  <p><b>${rec[x.verification?.recommendation]||'AI check completed'}</b></p>
  <p>Need for this request: <b>${x.verification?.need_score}/100</b></p>
  <div class=score><div style="width:${x.verification?.need_score||0}%"></div></div>
